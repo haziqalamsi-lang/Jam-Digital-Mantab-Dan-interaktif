@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Jam WIB, Kalender, Waktu Sholat & Karakter 2D</title>
+  <style>
+    :root {
+      --bg:#f1f5f9; --card:#ffffff; --sub:#f8fafc; --hud:rgba(255,255,255,0.92);
+      --text:#0f172a; --muted:#64748b; --accent:#2563eb; --accent2:#1d4ed8;
+      --glow:rgba(37,99,235,0.15); --border:#e2e8f0; --badge-bg:#eff6ff;
+      --badge-tx:#1d4ed8; --warn-bg:rgba(245,158,11,0.12); --warn-tx:#d97706; --danger:#dc2626;
+    }
+    html.dark {
+      --bg:#09090b; --card:#18181b; --sub:#27272a; --hud:rgba(24,24,27,0.88);
+      --text:#fafafa; --muted:#a1a1aa; --accent:#38bdf8; --accent2:#0ea5e9;
+      --glow:rgba(56,189,248,0.18); --border:#27272a; --badge-bg:rgba(56,189,248,0.12);
+      --badge-tx:#38bdf8; --warn-bg:rgba(251,191,36,0.12); --warn-tx:#fbbf24; --danger:#ef4444;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+    body{
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh;
+      padding:1.25rem 1rem calc(165px + env(safe-area-inset-bottom)) 1rem;
+      transition:background-color .3s,color .3s;overflow-x:hidden;
+    }
+    button,select,input{font-family:inherit;}
+    .container{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:1.15rem;}
+    .navbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.75rem;}
+    .brand{display:flex;align-items:center;gap:.55rem;font-weight:700;font-size:1.08rem;}
+    .nav-actions{display:flex;flex-wrap:wrap;gap:.45rem;}
+    .btn{
+      background:var(--card);border:1px solid var(--border);color:var(--text);
+      padding:.48rem .82rem;border-radius:.65rem;font-size:.82rem;font-weight:600;
+      cursor:pointer;touch-action:manipulation;transition:all .2s;
+      display:inline-flex;align-items:center;justify-content:center;gap:.38rem;min-height:40px;
+    }
+    .btn:hover{border-color:var(--accent);color:var(--accent);}
+    .btn.is-active{border-color:var(--accent);background:var(--badge-bg);color:var(--badge-tx);}
+    .btn-primary{background:var(--accent);border-color:var(--accent);color:#09090b;}
+    html:not(.dark) .btn-primary{color:#fff;}
+    .btn-primary:hover{background:var(--accent2);border-color:var(--accent2);color:#09090b;}
+    html:not(.dark) .btn-primary:hover{color:#fff;}
+    .btn-sm{padding:.34rem .62rem;font-size:.78rem;min-height:34px;}
+
+    .card{
+      background:var(--card);border:1px solid var(--border);border-radius:1.2rem;
+      padding:1.35rem;box-shadow:0 10px 30px rgba(0,0,0,.15);
+      min-width:0;display:flex;flex-direction:column;
+    }
+    .clock-card{text-align:center;padding:1.85rem 1.25rem;align-items:center;}
+    .badge{
+      display:inline-flex;align-items:center;gap:.45rem;background:var(--badge-bg);
+      color:var(--badge-tx);padding:.32rem .8rem;border-radius:9999px;font-size:.8rem;
+      font-weight:600;margin-bottom:.9rem;max-width:100%;
+    }
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 1.5s infinite;flex-shrink:0;}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.85)}}
+    .mono{font-variant-numeric:tabular-nums;font-family:"JetBrains Mono","Fira Code",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+    .time-display{
+      font-size:clamp(2.4rem,11vw,4.6rem);font-weight:700;letter-spacing:-.02em;line-height:1.1;
+      text-shadow:0 0 30px var(--glow);display:flex;align-items:baseline;justify-content:center;gap:.1rem;
+    }
+    .seconds{color:var(--accent);}
+    .ampm{font-size:clamp(.95rem,3.5vw,1.25rem);color:var(--muted);margin-left:.35rem;}
+    .date-display{margin-top:.7rem;font-size:clamp(.9rem,3.4vw,1.05rem);color:var(--muted);font-weight:500;}
+    .hijri-sub{margin-top:.28rem;font-size:.85rem;color:var(--accent);font-weight:600;}
+    .progress-wrap{margin:1.15rem auto 0;width:100%;max-width:420px;height:4px;background:var(--border);border-radius:9999px;overflow:hidden;}
+    .progress-bar{height:100%;width:0%;background:var(--accent);transition:width .2s linear;}
+
+    .grid-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1.15rem;align-items:start;}
+    .card-header{display:flex;justify-content:space-between;align-items:center;gap:.55rem;margin-bottom:.9rem;flex-wrap:wrap;}
+    .card-title{font-size:1.02rem;font-weight:700;display:flex;align-items:center;gap:.45rem;}
+    select.inp-sel,input.cal-year{
+      background:var(--sub);color:var(--text);border:1px solid var(--border);
+      padding:.4rem .62rem;border-radius:.55rem;font-size:.86rem;font-weight:600;cursor:pointer;
+    }
+
+    /* Prayer */
+    .status-grid{display:grid;gap:.5rem;margin-bottom:.85rem;}
+    .status-box{border-radius:.82rem;padding:.68rem .88rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem;}
+    .status-box.prev{background:var(--warn-bg);border:1px solid rgba(251,191,36,.22);}
+    .status-box.next{background:var(--badge-bg);border:1px solid var(--glow);}
+    .status-lbl{font-size:.75rem;color:var(--muted);}
+    .status-name{font-weight:700;font-size:.93rem;}
+    .status-box.prev .status-name,.status-box.prev .status-tm{color:var(--warn-tx);}
+    .status-box.next .status-name{color:var(--badge-tx);}
+    .status-box.next .status-tm{color:var(--accent);}
+    .status-tm-wrap{text-align:right;}
+    .status-tm{font-weight:700;font-size:.96rem;}
+    .status-sub{font-size:.72rem;color:var(--muted);}
+    .prayer-list{display:grid;gap:.42rem;}
+    .prayer-item{
+      display:flex;justify-content:space-between;align-items:center;padding:.52rem .82rem;
+      border-radius:.62rem;background:var(--sub);border:1px solid transparent;font-size:.89rem;
+    }
+    .prayer-item.active{border-color:var(--accent);background:var(--badge-bg);}
+    .prayer-item.active .prayer-name{color:var(--badge-tx);font-weight:700;}
+    .prayer-item.prev-passed{border-color:rgba(251,191,36,.35);}
+    .prayer-footer{margin-top:.8rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;}
+    .prayer-src{font-size:.72rem;color:var(--muted);}
+
+    /* Calendar */
+    .cal-controls{display:flex;align-items:center;gap:.35rem;width:100%;justify-content:space-between;margin-bottom:.75rem;flex-wrap:wrap;}
+    .cal-nav{display:flex;align-items:center;gap:.3rem;flex:1;min-width:0;}
+    .cal-nav select{flex:1;min-width:90px;}
+    .cal-nav input.cal-year{width:72px;text-align:center;}
+    .cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:.74rem;font-weight:700;color:var(--muted);margin-bottom:.35rem;}
+    .cal-weekdays span:first-child{color:var(--danger);}
+    .cal-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+    .cal-day{
+      aspect-ratio:1/1;min-height:36px;border-radius:.55rem;border:1px solid transparent;
+      background:var(--sub);color:var(--text);font-size:.84rem;font-weight:600;
+      cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center;
+    }
+    .cal-day:hover{border-color:var(--accent);}
+    .cal-day.sunday{color:var(--danger);}
+    .cal-day.empty{background:transparent;pointer-events:none;}
+    .cal-day.today{background:var(--badge-bg);border-color:var(--accent);color:var(--badge-tx);font-weight:700;}
+    .cal-day.selected{background:var(--accent);color:#09090b;border-color:var(--accent);}
+    html:not(.dark) .cal-day.selected{color:#fff;}
+    .cal-info{margin-top:.8rem;background:var(--sub);border:1px solid var(--border);border-radius:.82rem;padding:.72rem .82rem;font-size:.81rem;}
+    .cal-sel-title{font-weight:700;margin-bottom:.15rem;}
+    .cal-sel-hijri{color:var(--accent);font-weight:600;font-size:.77rem;margin-bottom:.45rem;}
+    .cal-mini{display:grid;grid-template-columns:repeat(5,1fr);gap:.3rem;text-align:center;padding-top:.45rem;border-top:1px solid var(--border);}
+    .cal-mini div{display:flex;flex-direction:column;gap:.1rem;}
+    .cal-mini span:first-child{font-size:.67rem;color:var(--muted);}
+    .cal-mini span:last-child{font-size:.75rem;font-weight:700;}
+
+    /* Timer & Stopwatch */
+    .tabs{display:flex;background:var(--sub);padding:.22rem;border-radius:.62rem;border:1px solid var(--border);}
+    .tab-btn{padding:.36rem .82rem;border:none;background:transparent;color:var(--muted);font-size:.84rem;font-weight:600;border-radius:.45rem;cursor:pointer;touch-action:manipulation;}
+    .tab-btn.active{background:var(--accent);color:#09090b;}
+    html:not(.dark) .tab-btn.active{color:#fff;}
+    .tool-display{font-size:clamp(1.95rem,8vw,2.7rem);font-weight:700;text-align:center;margin:.95rem 0;letter-spacing:-.02em;}
+    .tool-display.finished{color:var(--danger);animation:pulse .6s infinite;}
+    .t-inputs{display:flex;justify-content:center;align-items:center;gap:.45rem;margin-bottom:.9rem;}
+    .t-grp{display:flex;flex-direction:column;align-items:center;gap:.2rem;}
+    .t-grp label{font-size:.72rem;color:var(--muted);}
+    .t-grp input{width:60px;text-align:center;padding:.42rem;border-radius:.5rem;border:1px solid var(--border);background:var(--sub);color:var(--text);font-size:1rem;font-weight:600;}
+    .presets{display:flex;justify-content:center;flex-wrap:wrap;gap:.38rem;margin-bottom:1rem;}
+    .chip{background:var(--sub);border:1px solid var(--border);color:var(--muted);padding:.32rem .68rem;border-radius:9999px;font-size:.77rem;font-weight:600;cursor:pointer;touch-action:manipulation;}
+    .chip:hover{border-color:var(--accent);color:var(--accent);}
+    .tool-ctrls{display:flex;justify-content:center;gap:.55rem;flex-wrap:wrap;}
+    .laps{margin-top:.95rem;max-height:160px;overflow-y:auto;display:flex;flex-direction:column;gap:.32rem;}
+    .lap-row{display:flex;justify-content:space-between;padding:.38rem .7rem;background:var(--sub);border-radius:.5rem;font-size:.81rem;color:var(--muted);}
+
+    /* Monthly Table */
+    .tbl-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:.8rem;max-height:55vh;}
+    table.ptbl{width:100%;border-collapse:collapse;font-size:.81rem;text-align:center;white-space:nowrap;}
+    .ptbl th,.ptbl td{padding:.52rem .62rem;border-bottom:1px solid var(--border);}
+    .ptbl thead th{position:sticky;top:0;background:var(--sub);color:var(--muted);font-weight:700;z-index:2;}
+    .ptbl th:first-child,.ptbl td:first-child{position:sticky;left:0;background:var(--card);font-weight:700;text-align:left;z-index:1;border-right:1px solid var(--border);}
+    .ptbl thead th:first-child{z-index:3;background:var(--sub);}
+    .ptbl tr.today-row td,.ptbl tr.today-row td:first-child{background:var(--badge-bg);color:var(--badge-tx);font-weight:700;}
+
+    /* Character & HUD */
+    #characterCanvas{position:fixed;bottom:0;left:0;width:100%;height:185px;pointer-events:none;z-index:40;}
+    .char-hud{position:fixed;bottom:calc(96px + env(safe-area-inset-bottom));right:14px;z-index:45;display:flex;flex-direction:column;align-items:flex-end;gap:.4rem;max-width:calc(100vw - 20px);}
+    .char-hud.hidden{display:none;}
+    .char-hint{background:var(--hud);backdrop-filter:blur(8px);border:1px solid var(--border);color:var(--muted);padding:.32rem .68rem;border-radius:.55rem;font-size:.73rem;box-shadow:0 4px 15px rgba(0,0,0,.2);}
+    .touch-ctrls{display:flex;align-items:center;gap:.38rem;background:var(--hud);backdrop-filter:blur(10px);border:1px solid var(--border);padding:.36rem;border-radius:.82rem;box-shadow:0 6px 20px rgba(0,0,0,.25);}
+    .ctrl-btn{
+      min-width:44px;height:40px;border-radius:.52rem;border:1px solid var(--border);background:var(--sub);
+      color:var(--text);font-weight:700;font-size:.84rem;cursor:pointer;user-select:none;-webkit-user-select:none;
+      -webkit-touch-callout:none;touch-action:none;display:flex;align-items:center;justify-content:center;padding:0 .62rem;
+    }
+    .ctrl-btn.active,.ctrl-btn:active{background:var(--accent);color:#09090b;border-color:var(--accent);}
+    .hud-x{min-width:34px;height:40px;border-radius:.52rem;border:1px solid var(--border);background:transparent;color:var(--muted);font-weight:700;cursor:pointer;touch-action:manipulation;}
+    .hud-x:hover{border-color:var(--danger);color:var(--danger);}
+
+    /* Modals */
+    .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);z-index:100;display:none;align-items:center;justify-content:center;padding:.85rem;}
+    .modal-bg.open{display:flex;}
+    .modal{background:var(--card);border:1px solid var(--border);border-radius:1.2rem;width:100%;max-width:560px;max-height:88vh;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:1.3rem;box-shadow:0 25px 60px rgba(0,0,0,.45);}
+    .m-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.9rem;padding-bottom:.7rem;border-bottom:1px solid var(--border);gap:.5rem;}
+    .preview-box{display:flex;flex-direction:column;align-items:center;background:var(--sub);border:1px solid var(--border);border-radius:.95rem;padding:.7rem;margin-bottom:.9rem;}
+    .c-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:.8rem;}
+    .field{display:flex;flex-direction:column;gap:.3rem;}
+    .field label{font-size:.79rem;font-weight:600;color:var(--muted);}
+    .field input[type="text"],.field select{background:var(--sub);border:1px solid var(--border);color:var(--text);padding:.48rem .62rem;border-radius:.5rem;font-size:.9rem;}
+    .col-row{display:flex;align-items:center;gap:.45rem;}
+    .col-row input[type="color"]{width:38px;height:34px;border:1px solid var(--border);border-radius:.45rem;background:transparent;cursor:pointer;padding:2px;}
+    .swatches{display:flex;gap:.36rem;flex-wrap:wrap;}
+    .swatch{width:25px;height:25px;border-radius:50%;border:2px solid var(--border);cursor:pointer;}
+    .m-foot{margin-top:1.1rem;padding-top:.8rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:.5rem;}
+
+    /* Sound Modal */
+    .snd-box{background:var(--sub);border:1px solid var(--border);border-radius:.85rem;padding:.95rem;margin-bottom:.8rem;display:flex;flex-direction:column;gap:.8rem;}
+    .snd-row{display:flex;justify-content:space-between;align-items:center;gap:.7rem;}
+    .snd-t{font-weight:700;font-size:.92rem;}
+    .snd-d{font-size:.77rem;color:var(--muted);margin-top:.1rem;}
+    .line{height:1px;background:var(--border);}
+    .switch{position:relative;display:inline-block;width:48px;height:28px;flex-shrink:0;}
+    .switch input{opacity:0;width:0;height:0;}
+    .slider{position:absolute;cursor:pointer;inset:0;background:var(--border);transition:.25s;border-radius:9999px;}
+    .slider:before{position:absolute;content:"";height:22px;width:22px;left:3px;bottom:3px;background:#fff;transition:.25s;border-radius:50%;}
+    .switch input:checked+.slider{background:var(--accent);}
+    .switch input:checked+.slider:before{transform:translateX(20px);}
+    .rng-wrap{display:flex;align-items:center;gap:.7rem;}
+    .rng-wrap input[type="range"]{flex:1;accent-color:var(--accent);height:28px;}
+    .rng-val{width:42px;text-align:right;font-size:.81rem;font-weight:600;color:var(--muted);}
+
+    @media(max-width:640px){
+      body{padding:.85rem .72rem calc(175px + env(safe-area-inset-bottom)) .72rem;}
+      .navbar{flex-direction:column;align-items:stretch;}
+      .brand{justify-content:center;}
+      .nav-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:.42rem;}
+      .nav-actions #openCustomBtn{grid-column:1/-1;}
+      .nav-actions .btn{width:100%;font-size:.79rem;padding:.45rem .5rem;}
+      .card{padding:1.05rem .9rem;border-radius:1rem;}
+      .clock-card{padding:1.35rem .85rem;}
+      input,select{font-size:16px!important;}
+      .char-hint{display:none;}
+      .char-hud{bottom:calc(92px + env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%);align-items:center;}
+      .ctrl-btn{min-width:48px;height:46px;font-size:.88rem;padding:0 .68rem;}
+      .hud-x{min-width:38px;height:46px;}
+      .modal{padding:1.05rem;}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="navbar">
+      <div class="brand"><span>🕰️</span><span>Jam WIB & Utilitas</span></div>
+      <div class="nav-actions">
+        <button id="openCustomBtn" class="btn btn-primary">🎨 Kostumisasi Karakter</button>
+        <button id="openSoundBtn" class="btn">🔉 Suara</button>
+        <button id="toggleHudBtn" class="btn is-active">🎮 Kontrol: Tampil</button>
+        <button id="formatToggle" class="btn">24 Jam</button>
+        <button id="themeToggle" class="btn">☀️ Light</button>
+        <button id="downloadHtmlBtn" class="btn" title="Unduh halaman ini sebagai file .html">💾 Simpan HTML</button>
+      </div>
+    </header>
+
+    <section class="card clock-card">
+      <div class="badge"><span class="dot"></span>WIB • Waktu Indonesia Barat (Asia/Jakarta)</div>
+      <div class="time-display mono" aria-live="polite">
+        <span id="hours">00</span>:<span id="minutes">00</span>:<span id="seconds" class="seconds">00</span>
+        <span id="ampm" class="ampm" style="display:none"></span>
+      </div>
+      <div id="date" class="date-display">Memuat tanggal...</div>
+      <div id="hijriClock" class="hijri-sub"></div>
+      <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+    </section>
+
+    <div class="grid-main">
+      <!-- Jadwal Sholat -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">🕌 Jadwal Sholat (WIB)</div>
+          <select id="citySelect" class="inp-sel" aria-label="Pilih Kota WIB"></select>
+        </div>
+
+        <div class="status-grid">
+          <div class="status-box prev">
+            <div><div class="status-lbl">Sudah Terlewat</div><div id="prevName" class="status-name">Memuat...</div></div>
+            <div class="status-tm-wrap"><div id="prevElapsed" class="status-tm mono">+00:00:00</div><div id="prevHuman" class="status-sub">sejak adzan</div></div>
+          </div>
+          <div class="status-box next">
+            <div><div class="status-lbl">Waktu Berikutnya</div><div id="nextName" class="status-name">Memuat...</div></div>
+            <div class="status-tm-wrap"><div id="nextCountdown" class="status-tm mono">-00:00:00</div><div class="status-sub">menuju adzan</div></div>
+          </div>
+        </div>
+
+        <div id="prayerList" class="prayer-list"></div>
+        <div class="prayer-footer">
+          <button id="openPrayerCalBtn" class="btn btn-sm">📅 Kalender Sholat Bulanan</button>
+          <div id="prayerSrc" class="prayer-src">Memuat Kemenag RI...</div>
+        </div>
+      </section>
+
+      <!-- Kalender -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">📆 Kalender</div>
+          <button id="calTodayBtn" class="btn btn-sm">Hari Ini</button>
+        </div>
+        <div class="cal-controls">
+          <button id="calPrevBtn" class="btn btn-sm" aria-label="Bulan Sebelumnya">◀</button>
+          <div class="cal-nav">
+            <select id="calMonthSel" class="inp-sel" aria-label="Pilih Bulan"></select>
+            <input id="calYearInp" class="cal-year" type="number" inputmode="numeric" min="1900" max="2100" aria-label="Tahun" />
+          </div>
+          <button id="calNextBtn" class="btn btn-sm" aria-label="Bulan Berikutnya">▶</button>
+        </div>
+        <div class="cal-weekdays"><span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span></div>
+        <div id="calDays" class="cal-days"></div>
+        <div class="cal-info">
+          <div id="calSelTitle" class="cal-sel-title">Pilih tanggal</div>
+          <div id="calSelHijri" class="cal-sel-hijri"></div>
+          <div id="calMini" class="cal-mini"></div>
+        </div>
+      </section>
+
+      <!-- Timer & Stopwatch -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">⏱️ Alat Waktu</div>
+          <div class="tabs">
+            <button id="tabTimer" class="tab-btn active">Timer</button>
+            <button id="tabSw" class="tab-btn">Stopwatch</button>
+          </div>
+        </div>
+        <div id="timerView">
+          <div id="timerDisp" class="tool-display mono">05:00</div>
+          <div class="t-inputs">
+            <div class="t-grp"><label for="tH">Jam</label><input id="tH" type="number" inputmode="numeric" min="0" max="23" value="0" /></div>
+            <span>:</span>
+            <div class="t-grp"><label for="tM">Menit</label><input id="tM" type="number" inputmode="numeric" min="0" max="59" value="5" /></div>
+            <span>:</span>
+            <div class="t-grp"><label for="tS">Detik</label><input id="tS" type="number" inputmode="numeric" min="0" max="59" value="0" /></div>
+          </div>
+          <div class="presets">
+            <button class="chip" data-s="60">1 Menit</button>
+            <button class="chip" data-s="300">5 Menit</button>
+            <button class="chip" data-s="600">10 Menit</button>
+            <button class="chip" data-s="1500">25 Menit</button>
+          </div>
+          <div class="tool-ctrls">
+            <button id="tStartBtn" class="btn btn-primary">▶ Mulai</button>
+            <button id="tResetBtn" class="btn">↺ Reset</button>
+          </div>
+          <div class="progress-wrap"><div id="tProg" class="progress-bar" style="width:100%"></div></div>
+        </div>
+        <div id="swView" style="display:none">
+          <div id="swDisp" class="tool-display mono">00:00:00.00</div>
+          <div class="tool-ctrls">
+            <button id="swStartBtn" class="btn btn-primary">▶ Mulai</button>
+            <button id="swLapBtn" class="btn" disabled>⚑ Putaran</button>
+            <button id="swResetBtn" class="btn">↺ Reset</button>
+          </div>
+          <div id="swLaps" class="laps"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- HUD Kontrol Karakter -->
+  <div id="charHud" class="char-hud">
+    <div class="char-hint"><b>Kontrol:</b> ← → / A D: Jalan • Shift: Lari • Spasi / W: Loncat</div>
+    <div class="touch-ctrls">
+      <button id="btnLeft" class="ctrl-btn">◀</button>
+      <button id="btnRight" class="ctrl-btn">▶</button>
+      <button id="btnRun" class="ctrl-btn">🏃 Lari</button>
+      <button id="btnJump" class="ctrl-btn">⬆ Loncat</button>
+      <button id="closeHudBtn" class="hud-x" title="Sembunyikan kontrol">✕</button>
+    </div>
+  </div>
+
+  <canvas id="characterCanvas"></canvas>
+
+  <!-- Modal Kalender Sholat Bulanan -->
+  <div id="prayerCalModal" class="modal-bg" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width:760px">
+      <div class="m-head">
+        <div>
+          <h2 style="font-size:1.08rem">📅 Kalender Waktu Sholat Bulanan</h2>
+          <div id="pCalSub" style="font-size:.78rem;color:var(--muted)">Kota Padang • WIB</div>
+        </div>
+        <button id="closePCalBtn" class="btn btn-sm">✕</button>
+      </div>
+      <div class="cal-controls" style="margin-bottom:.85rem">
+        <div class="cal-nav">
+          <select id="pCalMonth" class="inp-sel"></select>
+          <input id="pCalYear" class="cal-year" type="number" inputmode="numeric" min="1900" max="2100" />
+        </div>
+        <button id="pCalTodayBtn" class="btn btn-sm">Bulan Ini</button>
+      </div>
+      <div class="tbl-wrap">
+        <table class="ptbl">
+          <thead><tr><th>Tgl</th><th>Imsak</th><th>Subuh</th><th>Terbit</th><th>Dzuhur</th><th>Ashar</th><th>Maghrib</th><th>Isya</th></tr></thead>
+          <tbody id="pTblBody"></tbody>
+        </table>
+      </div>
+      <div id="pCalSrc" class="prayer-src" style="margin-top:.6rem"></div>
+    </div>
+  </div>
+
+  <!-- Modal Suara -->
+  <div id="soundModal" class="modal-bg" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width:450px">
+      <div class="m-head"><h2 style="font-size:1.1rem">🔊 Pengaturan Suara</h2><button id="closeSoundBtn" class="btn btn-sm">✕</button></div>
+      <div class="snd-box">
+        <div class="snd-row">
+          <div><div class="snd-t">🎵 Backsound Menenangkan</div><div class="snd-d">Musik ambient lembut untuk fokus</div></div>
+          <label class="switch"><input id="bgmToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="field">
+          <label for="bgmType">Suasana Backsound</label>
+          <select id="bgmType">
+            <option value="ambient">Alunan Ambient Tenang (Pad & Lonceng)</option>
+            <option value="rain">Hujan Malam Lembut</option>
+            <option value="nature">Angin & Denting Alam</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="bgmVol">Volume Backsound</label>
+          <div class="rng-wrap"><input id="bgmVol" type="range" min="0" max="100" value="45" /><span id="bgmVolTxt" class="rng-val mono">45%</span></div>
+        </div>
+      </div>
+      <div class="snd-box">
+        <div class="snd-row">
+          <div><div class="snd-t">✨ Sound Effect (SFX)</div><div class="snd-d">Suara loncat, langkah, tombol & alarm</div></div>
+          <label class="switch"><input id="sfxToggle" type="checkbox" checked /><span class="slider"></span></label>
+        </div>
+        <div class="line"></div>
+        <div class="snd-row">
+          <div><div class="snd-t">🕰️ Suara Detik Jam (Tick-Tock)</div><div class="snd-d">Bunyi halus setiap detik bertambah</div></div>
+          <label class="switch"><input id="tickToggle" type="checkbox" checked /><span class="slider"></span></label>
+        </div>
+        <div class="field">
+          <label for="sfxVol">Volume SFX & Detik</label>
+          <div class="rng-wrap"><input id="sfxVol" type="range" min="0" max="100" value="60" /><span id="sfxVolTxt" class="rng-val mono">60%</span></div>
+        </div>
+        <div><button id="testSfxBtn" class="btn btn-sm">🔔 Tes Sound Effect</button></div>
+      </div>
+      <div class="m-foot" style="justify-content:flex-end"><button id="saveSoundBtn" class="btn btn-primary">✓ Tutup</button></div>
+    </div>
+  </div>
+
+  <!-- Modal Kostumisasi Karakter -->
+  <div id="customModal" class="modal-bg" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="m-head"><h2 style="font-size:1.1rem">🎨 Kostumisasi Karakter 2D</h2><button id="closeCustomBtn" class="btn btn-sm">✕</button></div>
+      <div class="preview-box">
+        <canvas id="previewCanvas" width="160" height="120"></canvas>
+        <small style="color:var(--muted);margin-top:.2rem">Pratinjau Langsung</small>
+      </div>
+      <div class="c-grid">
+        <div class="field"><label for="cName">Nama Karakter</label><input id="cName" type="text" maxlength="16" placeholder="Contoh: Raka" /></div>
+        <div class="field"><label for="cExp">Ekspresi</label><select id="cExp"><option value="normal">Normal</option><option value="happy">Ceria</option><option value="cool">Keren</option></select></div>
+        <div class="field"><label for="cHair">Rambut / Topi</label><select id="cHair"><option value="short">Pendek</option><option value="spiky">Spike</option><option value="long">Panjang</option><option value="afro">Afro</option><option value="peci">Peci</option><option value="hijab">Hijab</option><option value="cap">Topi</option><option value="hoodie">Hoodie</option></select></div>
+        <div class="field"><label for="cAcc">Aksesoris</label><select id="cAcc"><option value="none">Tidak Ada</option><option value="glasses">Kacamata</option><option value="sunglasses">Kacamata Hitam</option><option value="headphones">Headphone</option><option value="scarf">Syal</option><option value="cape">Jubah</option></select></div>
+        <div class="field"><label>Warna Kulit</label><div class="col-row"><input id="cSkin" type="color" /><div class="swatches" data-t="cSkin"><span class="swatch" style="background:#fde0c8" data-c="#fde0c8"></span><span class="swatch" style="background:#f1c27d" data-c="#f1c27d"></span><span class="swatch" style="background:#c68642" data-c="#c68642"></span><span class="swatch" style="background:#8d5524" data-c="#8d5524"></span></div></div></div>
+        <div class="field"><label>Warna Rambut / Topi</label><div class="col-row"><input id="cHairCol" type="color" /><div class="swatches" data-t="cHairCol"><span class="swatch" style="background:#18181b" data-c="#18181b"></span><span class="swatch" style="background:#5c3a21" data-c="#5c3a21"></span><span class="swatch" style="background:#e11d48" data-c="#e11d48"></span><span class="swatch" style="background:#38bdf8" data-c="#38bdf8"></span><span class="swatch" style="background:#f8fafc" data-c="#f8fafc"></span></div></div></div>
+        <div class="field"><label>Warna Baju</label><div class="col-row"><input id="cShirt" type="color" /><div class="swatches" data-t="cShirt"><span class="swatch" style="background:#38bdf8" data-c="#38bdf8"></span><span class="swatch" style="background:#22c55e" data-c="#22c55e"></span><span class="swatch" style="background:#f97316" data-c="#f97316"></span><span class="swatch" style="background:#a855f7" data-c="#a855f7"></span><span class="swatch" style="background:#ef4444" data-c="#ef4444"></span></div></div></div>
+        <div class="field"><label>Warna Celana</label><div class="col-row"><input id="cPants" type="color" /><div class="swatches" data-t="cPants"><span class="swatch" style="background:#1e293b" data-c="#1e293b"></span><span class="swatch" style="background:#334155" data-c="#334155"></span><span class="swatch" style="background:#78350f" data-c="#78350f"></span><span class="swatch" style="background:#0f172a" data-c="#0f172a"></span></div></div></div>
+        <div class="field"><label>Warna Sepatu</label><div class="col-row"><input id="cShoes" type="color" /><div class="swatches" data-t="cShoes"><span class="swatch" style="background:#ef4444" data-c="#ef4444"></span><span class="swatch" style="background:#ffffff" data-c="#ffffff"></span><span class="swatch" style="background:#18181b" data-c="#18181b"></span><span class="swatch" style="background:#eab308" data-c="#eab308"></span></div></div></div>
+      </div>
+      <div class="m-foot"><button id="randCharBtn" class="btn">🎲 Acak</button><button id="saveCustomBtn" class="btn btn-primary">✓ Selesai</button></div>
+    </div>
+  </div>
+
+  <script>
+    if (typeof CanvasRenderingContext2D !== "undefined" && !CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        const rad = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+        this.moveTo(x + rad, y); this.arcTo(x + w, y, x + w, y + h, rad);
+        this.arcTo(x + w, y + h, x, y + h, rad); this.arcTo(x, y + h, x, y, rad);
+        this.arcTo(x, y, x + w, y, rad); this.closePath(); return this;
+      };
+    }
+
+    const $ = (id) => document.getElementById(id);
+
+    /* === AUDIO SYSTEM === */
+    const snd = { bgmEnabled: false, bgmType: "ambient", bgmVol: 45, sfxEnabled: true, tickEnabled: true, sfxVol: 60 };
+    try { const s = localStorage.getItem("wibSnd"); if (s) Object.assign(snd, JSON.parse(s)); snd.bgmEnabled = false; } catch (e) {}
+    let actx = null, bgmG = null, sfxG = null, bgmInt = null, bgmNodes = [];
+
+    function ensureAudio() {
+      try {
+        if (!actx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          actx = new AC();
+          bgmG = actx.createGain(); sfxG = actx.createGain();
+          bgmG.gain.value = (snd.bgmVol / 100) * 0.45;
+          sfxG.gain.value = snd.sfxVol / 100;
+          bgmG.connect(actx.destination); sfxG.connect(actx.destination);
+        }
+        if (actx.state === "suspended") actx.resume();
+      } catch (e) {}
+    }
+
+    function unlockAudio() {
+      ensureAudio();
+      if (actx && actx.state === "running") {
+        ["touchstart","touchend","pointerdown","click","keydown"].forEach(ev => window.removeEventListener(ev, unlockAudio));
+      }
+    }
+    ["touchstart","touchend","pointerdown","click","keydown"].forEach(ev => window.addEventListener(ev, unlockAudio, { passive: true }));
+
+    function saveSnd() { try { localStorage.setItem("wibSnd", JSON.stringify({ bgmType: snd.bgmType, bgmVol: snd.bgmVol, sfxEnabled: snd.sfxEnabled, tickEnabled: snd.tickEnabled, sfxVol: snd.sfxVol })); } catch (e) {} }
+    function updSndBtn() {
+      const b = $("openSoundBtn");
+      b.classList.toggle("is-active", snd.bgmEnabled);
+      b.textContent = snd.bgmEnabled ? "🔊 Suara (Musik)" : (snd.sfxEnabled ? "🔉 Suara" : "🔇 Suara (Mati)");
+    }
+
+    function tone(freq, f2, dur, vol, type, dest, delay = 0) {
+      if (!actx || actx.state !== "running") return;
+      const t = actx.currentTime + delay;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.02);
+    }
+
+    function playTick(sec) { if (snd.sfxEnabled && snd.tickEnabled) tone(sec % 2 === 0 ? 1180 : 940, sec % 2 === 0 ? 310 : 250, 0.024, 0.11, "triangle", sfxG); }
+    function playJump() { if (snd.sfxEnabled) { ensureAudio(); tone(210, 460, 0.15, 0.16, "sine", sfxG); } }
+    function playLand() { if (snd.sfxEnabled) { ensureAudio(); tone(115, 48, 0.09, 0.14, "sine", sfxG); } }
+    function playStep(r) { if (snd.sfxEnabled) tone(r ? 130 : 95, 45, 0.04, r ? 0.06 : 0.04, "triangle", sfxG); }
+    function playClick() { if (snd.sfxEnabled) { ensureAudio(); tone(620, 380, 0.05, 0.08, "sine", sfxG); } }
+    function playChime() {
+      if (!snd.sfxEnabled) return;
+      ensureAudio();
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, null, 0.75, 0.22, "sine", sfxG, i * 0.16));
+    }
+
+    function stopBgm() {
+      if (bgmInt) { clearInterval(bgmInt); bgmInt = null; }
+      bgmNodes.forEach(n => { try { n.stop && n.stop(); n.disconnect && n.disconnect(); } catch (e) {} });
+      bgmNodes = [];
+    }
+
+    function noiseBuf(type) {
+      const sz = actx.sampleRate * 4, buf = actx.createBuffer(1, sz, actx.sampleRate), out = buf.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < sz; i++) {
+        const w = Math.random() * 2 - 1;
+        if (type === "brown") { b0 = (b0 + 0.02 * w) / 1.02; out[i] = b0 * 3.2; }
+        else {
+          b0 = .99886*b0 + w*.0555179; b1 = .99332*b1 + w*.0750759; b2 = .969*b2 + w*.153852;
+          b3 = .8665*b3 + w*.3104856; b4 = .55*b4 + w*.5329522; b5 = -.7616*b5 - w*.016898;
+          out[i] = (b0+b1+b2+b3+b4+b5+b6+w*.5362)*0.08; b6 = w*.115926;
+        }
+      }
+      return buf;
+    }
+
+    function softPad(freq, peak, atk, rel) {
+      if (!actx || actx.state !== "running") return;
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + atk);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + atk + rel);
+      o.connect(g); g.connect(bgmG); o.start(t); o.stop(t + atk + rel + 0.05);
+    }
+
+    function startBgm() {
+      stopBgm();
+      if (!snd.bgmEnabled) return;
+      ensureAudio();
+      if (!actx) return;
+
+      if (snd.bgmType === "rain") {
+        const src = actx.createBufferSource(); src.buffer = noiseBuf("pink"); src.loop = true;
+        const lp = actx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 950;
+        const hp = actx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 180;
+        src.connect(hp); hp.connect(lp); lp.connect(bgmG); src.start();
+        bgmNodes.push(src, lp, hp);
+      } else if (snd.bgmType === "nature") {
+        const src = actx.createBufferSource(); src.buffer = noiseBuf("brown"); src.loop = true;
+        const bp = actx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 340; bp.Q.value = 1.6;
+        const lfo = actx.createOscillator(); lfo.frequency.value = 0.12;
+        const lg = actx.createGain(); lg.gain.value = 140;
+        lfo.connect(lg); lg.connect(bp.frequency);
+        src.connect(bp); bp.connect(bgmG); src.start(); lfo.start();
+        bgmNodes.push(src, bp, lfo, lg);
+        const ch = [523.25, 587.33, 659.25, 783.99, 1046.5];
+        bgmInt = setInterval(() => { if (snd.bgmEnabled && Math.random() < .65) softPad(ch[Math.floor(Math.random()*ch.length)], .08, .15, 2.8); }, 2800);
+      } else {
+        const d1 = actx.createOscillator(), d2 = actx.createOscillator();
+        d1.type = "sine"; d2.type = "triangle"; d1.frequency.value = 130.81; d2.frequency.value = 196;
+        const lp = actx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 320;
+        const dg = actx.createGain(); dg.gain.value = 0.14;
+        d1.connect(lp); d2.connect(lp); lp.connect(dg); dg.connect(bgmG); d1.start(); d2.start();
+        bgmNodes.push(d1, d2, lp, dg);
+        const sc = [261.63, 293.66, 329.63, 392, 493.88, 523.25, 587.33];
+        softPad(sc[0], .14, .7, 3.4);
+        bgmInt = setInterval(() => { if (snd.bgmEnabled) softPad(sc[Math.floor(Math.random()*sc.length)], .14, .7, 3.4); }, 2600);
+      }
+    }
+
+    /* === CLOCK WIB & HIJRI === */
+    let is24 = true, lastSec = null, lastDayKey = "";
+    function getWIB(d = new Date()) {
+      const p = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+      }).formatToParts(d);
+      const g = (t) => parseInt(p.find(x => x.type === t)?.value || "0", 10);
+      return { year: g("year"), month: g("month"), day: g("day"), hour: g("hour"), minute: g("minute"), second: g("second") };
+    }
+
+    function fmtHijri(d) {
+      for (const loc of ["id-ID-u-ca-islamic-umalqura", "id-ID-u-ca-islamic", "en-u-ca-islamic-umalqura"]) {
+        try { const s = new Intl.DateTimeFormat(loc, { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric" }).format(d); if (s) return s; } catch (e) {}
+      }
+      return "";
+    }
+
+    function updateClock() {
+      const now = new Date(), w = getWIB(now);
+      if (lastSec === null) lastSec = w.second;
+      else if (w.second !== lastSec) { lastSec = w.second; playTick(w.second); }
+
+      const dk = `${w.year}-${w.month}-${w.day}`;
+      if (lastDayKey && dk !== lastDayKey) { loadPrayerTimes(); renderCalendar(); }
+      lastDayKey = dk;
+
+      let h = w.hour, per = "";
+      if (!is24) { per = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; }
+      $("hours").textContent = String(h).padStart(2, "0");
+      $("minutes").textContent = String(w.minute).padStart(2, "0");
+      $("seconds").textContent = String(w.second).padStart(2, "0");
+      $("ampm").style.display = is24 ? "none" : "inline";
+      $("ampm").textContent = per;
+      $("progressBar").style.width = `${(w.second / 59) * 100}%`;
+      $("date").textContent = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
+      const hj = fmtHijri(now);
+      $("hijriClock").textContent = hj ? `🌙 ${hj}` : "";
+      updatePrayerStatus(w);
+    }
+
+    $("themeToggle").onclick = () => { playClick(); const dk = document.documentElement.classList.toggle("dark"); $("themeToggle").textContent = dk ? "☀️ Light" : "🌙 Dark"; };
+    $("formatToggle").onclick = () => { playClick(); is24 = !is24; $("formatToggle").textContent = is24 ? "24 Jam" : "12 Jam"; updateClock(); };
+    $("downloadHtmlBtn").onclick = () => {
+      playClick();
+      const blob = new Blob(["<!DOCTYPE html>\n" + document.documentElement.outerHTML], { type: "text/html" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "jam-wib-kalender-karakter.html";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+
+    /* === PRAYER TIMES (PADANG + WIB CITIES + OFFLINE MATH) === */
+    const CITIES = [
+      { n: "Padang", lat: -0.9471, lng: 100.4172 }, { n: "Jakarta", lat: -6.2088, lng: 106.8456 },
+      { n: "Bukittinggi", lat: -0.3055, lng: 100.3692 }, { n: "Bandung", lat: -6.9175, lng: 107.6191 },
+      { n: "Surabaya", lat: -7.2575, lng: 112.7521 }, { n: "Yogyakarta", lat: -7.7956, lng: 110.3695 },
+      { n: "Semarang", lat: -6.9667, lng: 110.4167 }, { n: "Medan", lat: 3.5952, lng: 98.6722 },
+      { n: "Palembang", lat: -2.9761, lng: 104.7754 }, { n: "Pekanbaru", lat: 0.5071, lng: 101.4478 },
+      { n: "Banda Aceh", lat: 5.5483, lng: 95.3238 }, { n: "Bandar Lampung", lat: -5.4292, lng: 105.2610 },
+      { n: "Malang", lat: -7.9666, lng: 112.6326 }, { n: "Bogor", lat: -6.5971, lng: 106.8060 },
+      { n: "Pontianak", lat: -0.0263, lng: 109.3425 }
+    ];
+    let curPrayer = null, lastAlert = "";
+
+    CITIES.forEach((c, i) => { const o = document.createElement("option"); o.value = i; o.textContent = c.n; $("citySelect").appendChild(o); });
+    try { const sc = localStorage.getItem("wibCity"); if (sc !== null && CITIES[sc]) $("citySelect").value = sc; } catch (e) {}
+
+    function calcPrayer(y, m, d, lat, lng) {
+      const r = Math.PI / 180, dg = 180 / Math.PI;
+      const a = Math.floor((14 - m) / 12), yr = y + 4800 - a, mo = m + 12 * a - 3;
+      const jd = d + Math.floor((153 * mo + 2) / 5) + 365 * yr + Math.floor(yr / 4) - Math.floor(yr / 100) + Math.floor(yr / 400) - 32045 - 0.5;
+      const ds = jd - 2451545;
+      const g = (357.529 + .98560028 * ds) % 360, q = (280.459 + .98564736 * ds) % 360;
+      const L = (q + 1.915 * Math.sin(g * r) + .02 * Math.sin(2 * g * r)) % 360, e = 23.439 - .00000036 * ds;
+      const decl = Math.asin(Math.sin(e * r) * Math.sin(L * r)) * dg;
+      const ra = Math.atan2(Math.cos(e * r) * Math.sin(L * r), Math.cos(L * r)) * dg / 15;
+      const eot = ((q / 15) - ra + 36) % 24, eq = eot > 12 ? eot - 24 : eot;
+      const noon = 12 + 7 - (lng / 15) - eq;
+      const sa = (ang) => Math.acos(Math.max(-1, Math.min(1, (-Math.sin(ang * r) - Math.sin(lat * r) * Math.sin(decl * r)) / (Math.cos(lat * r) * Math.cos(decl * r))))) * dg / 15;
+      const asrAng = Math.atan(1 / (1 + Math.tan(Math.abs(lat - decl) * r))) * dg;
+      const asr = Math.acos(Math.max(-1, Math.min(1, (Math.sin(asrAng * r) - Math.sin(lat * r) * Math.sin(decl * r)) / (Math.cos(lat * r) * Math.cos(decl * r))))) * dg / 15;
+      const fmt = (hf, off) => { const tm = ((Math.round(hf * 60 + off) % 1440) + 1440) % 1440; return `${String(Math.floor(tm / 60)).padStart(2, "0")}:${String(tm % 60).padStart(2, "0")}`; };
+      const fajr = noon - sa(20), sun = noon - sa(0.833), mag = noon + sa(0.833), ish = noon + sa(18);
+      return { Imsak: fmt(fajr, -8), Subuh: fmt(fajr, 2), Terbit: fmt(sun, 0), Dzuhur: fmt(noon, 2), Ashar: fmt(noon + asr, 2), Maghrib: fmt(mag, 2), Isya: fmt(ish, 2) };
+    }
+
+    async function loadPrayerTimes() {
+      const c = CITIES[$("citySelect").value] || CITIES[0], w = getWIB();
+      const ds = `${String(w.day).padStart(2, "0")}-${String(w.month).padStart(2, "0")}-${w.year}`;
+      try {
+        const res = await fetch(`https://api.aladhan.com/v1/timingsByCity/${ds}?city=${encodeURIComponent(c.n)}&country=Indonesia&method=20`);
+        if (!res.ok) throw 0;
+        const t = (await res.json()).data.timings, cl = (s) => s.split(" ")[0];
+        curPrayer = { Imsak: cl(t.Imsak), Subuh: cl(t.Fajr), Terbit: cl(t.Sunrise), Dzuhur: cl(t.Dhuhr), Ashar: cl(t.Asr), Maghrib: cl(t.Maghrib), Isya: cl(t.Isha) };
+        $("prayerSrc").textContent = `Kemenag RI • ${c.n}`;
+      } catch (e) {
+        curPrayer = calcPrayer(w.year, w.month, w.day, c.lat, c.lng);
+        $("prayerSrc").textContent = `Offline Kemenag • ${c.n}`;
+      }
+      updatePrayerStatus(w);
+      updCalInfo();
+    }
+
+    const fmtHMS = (s) => `${String(Math.floor(s/3600)).padStart(2,"0")}:${String(Math.floor((s%3600)/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+    const fmtAgo = (s) => { const h = Math.floor(s/3600), m = Math.floor((s%3600)/60); return h>0&&m>0 ? `${h} jam ${m} mnt lalu` : h>0 ? `${h} jam lalu` : m>0 ? `${m} menit lalu` : `${s} detik lalu`; };
+
+    function updatePrayerStatus(w) {
+      if (!curPrayer) return;
+      const nowS = w.hour * 3600 + w.minute * 60 + w.second, mains = ["Subuh", "Dzuhur", "Ashar", "Maghrib", "Isya"];
+      const toS = (name) => { const [hh, mm] = curPrayer[name].split(":").map(Number); return hh * 3600 + mm * 60; };
+
+      for (const n of mains) {
+        if (nowS === toS(n) && lastAlert !== `${w.day}-${n}`) { lastAlert = `${w.day}-${n}`; playChime(); }
+      }
+
+      let nIdx = mains.findIndex(n => toS(n) > nowS), nName, nDiff, pName, pElap;
+      if (nIdx === -1) {
+        nName = "Subuh (Besok)"; nDiff = (86400 - nowS) + toS("Subuh");
+        pName = "Isya"; pElap = nowS - toS("Isya");
+      } else if (nIdx === 0) {
+        nName = "Subuh"; nDiff = toS("Subuh") - nowS;
+        pName = "Isya (Kemarin)"; pElap = (86400 - toS("Isya")) + nowS;
+      } else {
+        nName = mains[nIdx]; nDiff = toS(nName) - nowS;
+        pName = mains[nIdx - 1]; pElap = nowS - toS(pName);
+      }
+
+      $("prevName").textContent = pName; $("prevElapsed").textContent = `+${fmtHMS(pElap)}`; $("prevHuman").textContent = fmtAgo(pElap);
+      $("nextName").textContent = nName; $("nextCountdown").textContent = `-${fmtHMS(nDiff)}`;
+
+      const cn = nName.replace(" (Besok)", ""), cp = pName.replace(" (Kemarin)", "");
+      $("prayerList").innerHTML = Object.entries(curPrayer).map(([n, tm]) => {
+        const cls = n === cn ? "active" : (n === cp ? "prev-passed" : "");
+        return `<div class="prayer-item ${cls}"><span class="prayer-name">${n}</span><span class="mono" style="font-weight:600">${tm} WIB</span></div>`;
+      }).join("");
+    }
+
+    $("citySelect").onchange = () => {
+      playClick();
+      try { localStorage.setItem("wibCity", $("citySelect").value); } catch (e) {}
+      loadPrayerTimes();
+      if ($("prayerCalModal").classList.contains("open")) loadMonthlyPrayer();
+    };
+
+    /* === CALENDAR & MONTHLY PRAYER CALENDAR === */
+    const MONTHS = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+    const w0 = getWIB();
+    let calY = w0.year, calM = w0.month, calSel = { y: w0.year, m: w0.month, d: w0.day };
+
+    MONTHS.forEach((m, i) => {
+      const o1 = document.createElement("option"); o1.value = i + 1; o1.textContent = m; $("calMonthSel").appendChild(o1);
+      const o2 = document.createElement("option"); o2.value = i + 1; o2.textContent = m; $("pCalMonth").appendChild(o2);
+    });
+
+    function renderCalendar() {
+      const tw = getWIB();
+      $("calMonthSel").value = calM; $("calYearInp").value = calY;
+      const firstWd = new Date(Date.UTC(calY, calM - 1, 1, 12)).getUTCDay();
+      const totalD = new Date(Date.UTC(calY, calM, 0, 12)).getUTCDate();
+      const grid = $("calDays"); grid.innerHTML = "";
+
+      for (let i = 0; i < firstWd; i++) { const e = document.createElement("div"); e.className = "cal-day empty"; grid.appendChild(e); }
+      for (let d = 1; d <= totalD; d++) {
+        const wd = (firstWd + d - 1) % 7, btn = document.createElement("button");
+        btn.type = "button"; btn.className = "cal-day";
+        if (wd === 0) btn.classList.add("sunday");
+        if (d === tw.day && calM === tw.month && calY === tw.year) btn.classList.add("today");
+        if (d === calSel.d && calM === calSel.m && calY === calSel.y) btn.classList.add("selected");
+        btn.textContent = d;
+        btn.onclick = () => { playClick(); calSel = { y: calY, m: calM, d }; renderCalendar(); };
+        grid.appendChild(btn);
+      }
+      updCalInfo();
+    }
+
+    function updCalInfo() {
+      const { y, m, d } = calSel, dt = new Date(Date.UTC(y, m - 1, d, 5));
+      $("calSelTitle").textContent = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(dt);
+      const hj = fmtHijri(dt); $("calSelHijri").textContent = hj ? `🌙 ${hj}` : "";
+      const c = CITIES[$("citySelect").value] || CITIES[0], pt = calcPrayer(y, m, d, c.lat, c.lng);
+      $("calMini").innerHTML = [["Subuh",pt.Subuh],["Dzuhur",pt.Dzuhur],["Ashar",pt.Ashar],["Maghrib",pt.Maghrib],["Isya",pt.Isya]]
+        .map(([k, v]) => `<div><span>${k}</span><span class="mono">${v}</span></div>`).join("");
+    }
+
+    $("calMonthSel").onchange = () => { playClick(); calM = parseInt($("calMonthSel").value, 10); renderCalendar(); };
+    $("calYearInp").onchange = () => { const y = parseInt($("calYearInp").value, 10); if (y >= 1900 && y <= 2100) { calY = y; renderCalendar(); } };
+    $("calPrevBtn").onclick = () => { playClick(); if (--calM < 1) { calM = 12; calY--; } renderCalendar(); };
+    $("calNextBtn").onclick = () => { playClick(); if (++calM > 12) { calM = 1; calY++; } renderCalendar(); };
+    $("calTodayBtn").onclick = () => { playClick(); const t = getWIB(); calY = t.year; calM = t.month; calSel = { y: t.year, m: t.month, d: t.day }; renderCalendar(); };
+
+    async function loadMonthlyPrayer() {
+      const c = CITIES[$("citySelect").value] || CITIES[0], m = parseInt($("pCalMonth").value, 10);
+      const y = Math.max(1900, Math.min(2100, parseInt($("pCalYear").value || w0.year, 10)));
+      $("pCalYear").value = y; $("pCalSub").textContent = `Kota ${c.n} • ${MONTHS[m - 1]} ${y} (WIB)`;
+      $("pTblBody").innerHTML = `<tr><td colspan="8" style="text-align:center;padding:1.4rem">Memuat jadwal sholat...</td></tr>`;
+      const days = new Date(Date.UTC(y, m, 0, 12)).getUTCDate(), tw = getWIB();
+      let rows = [];
+      try {
+        const res = await fetch(`https://api.aladhan.com/v1/calendarByCity/${y}/${m}?city=${encodeURIComponent(c.n)}&country=Indonesia&method=20`);
+        if (!res.ok) throw 0;
+        const cl = (s) => s.split(" ")[0];
+        rows = (await res.json()).data.map((it, i) => ({ d: i + 1, Imsak: cl(it.timings.Imsak), Subuh: cl(it.timings.Fajr), Terbit: cl(it.timings.Sunrise), Dzuhur: cl(it.timings.Dhuhr), Ashar: cl(it.timings.Asr), Maghrib: cl(it.timings.Maghrib), Isya: cl(it.timings.Isha) }));
+        $("pCalSrc").textContent = `Sumber: Kemenag RI (Aladhan API) • Kota ${c.n}`;
+      } catch (e) {
+        for (let d = 1; d <= days; d++) rows.push({ d, ...calcPrayer(y, m, d, c.lat, c.lng) });
+        $("pCalSrc").textContent = `Mode Offline (Astronomi Kemenag) • Kota ${c.n}`;
+      }
+      $("pTblBody").innerHTML = rows.map(r => {
+        const wd = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "short" }).format(new Date(Date.UTC(y, m - 1, r.d, 5)));
+        const trCls = (r.d === tw.day && m === tw.month && y === tw.year) ? "today-row" : "";
+        return `<tr class="${trCls}"><td>${r.d} ${wd}</td><td class="mono">${r.Imsak}</td><td class="mono">${r.Subuh}</td><td class="mono">${r.Terbit}</td><td class="mono">${r.Dzuhur}</td><td class="mono">${r.Ashar}</td><td class="mono">${r.Maghrib}</td><td class="mono">${r.Isya}</td></tr>`;
+      }).join("");
+    }
+
+    $("openPrayerCalBtn").onclick = () => { playClick(); $("pCalMonth").value = calM; $("pCalYear").value = calY; $("prayerCalModal").classList.add("open"); loadMonthlyPrayer(); };
+    $("closePCalBtn").onclick = () => { playClick(); $("prayerCalModal").classList.remove("open"); };
+    $("prayerCalModal").onclick = (e) => { if (e.target === $("prayerCalModal")) $("closePCalBtn").click(); };
+    $("pCalMonth").onchange = () => { playClick(); loadMonthlyPrayer(); };
+    $("pCalYear").onchange = loadMonthlyPrayer;
+    $("pCalTodayBtn").onclick = () => { playClick(); const t = getWIB(); $("pCalMonth").value = t.month; $("pCalYear").value = t.year; loadMonthlyPrayer(); };
+
+    /* === TIMER & STOPWATCH === */
+    $("tabTimer").onclick = () => { playClick(); $("tabTimer").classList.add("active"); $("tabSw").classList.remove("active"); $("timerView").style.display = "block"; $("swView").style.display = "none"; };
+    $("tabSw").onclick = () => { playClick(); $("tabSw").classList.add("active"); $("tabTimer").classList.remove("active"); $("swView").style.display = "block"; $("timerView").style.display = "none"; };
+
+    let tTot = 300, tRem = 300, tRun = false, tInt = null;
+    const fmtTm = (s) => s >= 3600 ? fmtHMS(s) : `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+    function syncTm() {
+      if (tRun) return;
+      const h = Math.max(0, parseInt($("tH").value || 0, 10)), m = Math.max(0, Math.min(59, parseInt($("tM").value || 0, 10))), s = Math.max(0, Math.min(59, parseInt($("tS").value || 0, 10)));
+      tTot = tRem = h * 3600 + m * 60 + s;
+      $("timerDisp").classList.remove("finished"); $("timerDisp").textContent = fmtTm(tRem); $("tProg").style.width = "100%";
+    }
+    ["tH","tM","tS"].forEach(id => $(id).oninput = syncTm);
+    document.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+      playClick(); if (tRun) toggleTm();
+      const s = parseInt(b.dataset.s, 10);
+      $("tH").value = Math.floor(s / 3600); $("tM").value = Math.floor((s % 3600) / 60); $("tS").value = s % 60; syncTm();
+    });
+    function toggleTm() {
+      if (tRun) { clearInterval(tInt); tRun = false; $("tStartBtn").textContent = "▶ Lanjut"; }
+      else {
+        if (tRem <= 0) syncTm(); if (tRem <= 0) return;
+        $("timerDisp").classList.remove("finished"); tRun = true; $("tStartBtn").textContent = "⏸ Jeda";
+        tInt = setInterval(() => {
+          tRem--; $("timerDisp").textContent = fmtTm(tRem);
+          $("tProg").style.width = `${tTot > 0 ? (tRem / tTot) * 100 : 0}%`;
+          if (tRem <= 0) { clearInterval(tInt); tRun = false; $("tStartBtn").textContent = "▶ Mulai"; $("timerDisp").classList.add("finished"); playChime(); }
+        }, 1000);
+      }
+    }
+    $("tStartBtn").onclick = () => { playClick(); toggleTm(); };
+    $("tResetBtn").onclick = () => { playClick(); clearInterval(tInt); tRun = false; $("tStartBtn").textContent = "▶ Mulai"; syncTm(); };
+
+    let swRun = false, swStart = 0, swElap = 0, swRaf = null, laps = 0;
+    const fmtSw = (ms) => `${fmtHMS(Math.floor(ms / 1000))}.${String(Math.floor((ms % 1000) / 10)).padStart(2, "0")}`;
+    function updSw() { if (!swRun) return; $("swDisp").textContent = fmtSw(swElap + (performance.now() - swStart)); swRaf = requestAnimationFrame(updSw); }
+    $("swStartBtn").onclick = () => {
+      playClick();
+      if (swRun) { swElap += performance.now() - swStart; swRun = false; cancelAnimationFrame(swRaf); $("swStartBtn").textContent = "▶ Lanjut"; $("swLapBtn").disabled = true; }
+      else { swStart = performance.now(); swRun = true; $("swStartBtn").textContent = "⏸ Jeda"; $("swLapBtn").disabled = false; updSw(); }
+    };
+    $("swLapBtn").onclick = () => {
+      if (!swRun) return; playClick(); laps++;
+      const d = document.createElement("div"); d.className = "lap-row mono";
+      d.innerHTML = `<span>Putaran #${laps}</span><span>${fmtSw(swElap + (performance.now() - swStart))}</span>`;
+      $("swLaps").prepend(d);
+    };
+    $("swResetBtn").onclick = () => { playClick(); swRun = false; cancelAnimationFrame(swRaf); swElap = 0; laps = 0; $("swDisp").textContent = "00:00:00.00"; $("swStartBtn").textContent = "▶ Mulai"; $("swLapBtn").disabled = true; $("swLaps").innerHTML = ""; };
+
+    /* === SOUND & HUD SETTINGS === */
+    function syncSndUI() {
+      $("bgmToggle").checked = snd.bgmEnabled; $("bgmType").value = snd.bgmType;
+      $("bgmVol").value = snd.bgmVol; $("bgmVolTxt").textContent = `${snd.bgmVol}%`;
+      $("sfxToggle").checked = snd.sfxEnabled; $("tickToggle").checked = snd.tickEnabled;
+      $("sfxVol").value = snd.sfxVol; $("sfxVolTxt").textContent = `${snd.sfxVol}%`;
+      updSndBtn();
+    }
+    $("openSoundBtn").onclick = () => { playClick(); syncSndUI(); $("soundModal").classList.add("open"); };
+    const closeSnd = () => { playClick(); $("soundModal").classList.remove("open"); };
+    $("closeSoundBtn").onclick = closeSnd; $("saveSoundBtn").onclick = closeSnd;
+    $("soundModal").onclick = (e) => { if (e.target === $("soundModal")) closeSnd(); };
+    $("bgmToggle").onchange = () => { snd.bgmEnabled = $("bgmToggle").checked; snd.bgmEnabled ? startBgm() : stopBgm(); updSndBtn(); saveSnd(); };
+    $("bgmType").onchange = () => { snd.bgmType = $("bgmType").value; if (snd.bgmEnabled) startBgm(); saveSnd(); };
+    $("bgmVol").oninput = () => { snd.bgmVol = parseInt($("bgmVol").value, 10); $("bgmVolTxt").textContent = `${snd.bgmVol}%`; if (bgmG) bgmG.gain.value = (snd.bgmVol / 100) * 0.45; saveSnd(); };
+    $("sfxToggle").onchange = () => { snd.sfxEnabled = $("sfxToggle").checked; updSndBtn(); saveSnd(); if (snd.sfxEnabled) playClick(); };
+    $("tickToggle").onchange = () => { snd.tickEnabled = $("tickToggle").checked; saveSnd(); if (snd.tickEnabled) { ensureAudio(); playClick(); } };
+    $("sfxVol").oninput = () => { snd.sfxVol = parseInt($("sfxVol").value, 10); $("sfxVolTxt").textContent = `${snd.sfxVol}%`; if (sfxG) sfxG.gain.value = snd.sfxVol / 100; saveSnd(); };
+    $("testSfxBtn").onclick = playChime;
+
+    let hudVis = true;
+    try { const sh = localStorage.getItem("wibHud"); if (sh !== null) hudVis = sh === "true"; } catch (e) {}
+    function applyHud() {
+      $("charHud").classList.toggle("hidden", !hudVis);
+      $("toggleHudBtn").classList.toggle("is-active", hudVis);
+      $("toggleHudBtn").textContent = hudVis ? "🎮 Kontrol: Tampil" : "🎮 Kontrol: Sembunyi";
+      try { localStorage.setItem("wibHud", String(hudVis)); } catch (e) {}
+    }
+    $("toggleHudBtn").onclick = () => { playClick(); hudVis = !hudVis; applyHud(); };
+    $("closeHudBtn").onclick = () => { playClick(); hudVis = false; applyHud(); };
+
+    /* === 2D CHARACTER & CUSTOMIZATION === */
+    const cv = $("characterCanvas"), ctx = cv.getContext("2d");
+    const pCv = $("previewCanvas"), pCtx = pCv.getContext("2d");
+    const CH = 185; let vw = window.innerWidth;
+
+    const defCfg = { name: "", exp: "happy", hair: "short", acc: "none", skin: "#f1c27d", hairCol: "#18181b", shirt: "#38bdf8", pants: "#1e293b", shoes: "#ef4444" };
+    let cfg = { ...defCfg };
+    try { const sv = localStorage.getItem("wibChar"); if (sv) cfg = { ...defCfg, ...JSON.parse(sv) }; } catch (e) {}
+
+    const pl = { x: Math.min(200, vw / 2), y: 0, vx: 0, vy: 0, dir: 1, ground: true, run: false, t: 0, step: 0, blinkT: 0, blink: false };
+    const keys = { l: false, r: false, run: false }, dust = [];
+    let runTouch = false;
+
+    function resizeCv() {
+      vw = window.innerWidth; const dpr = window.devicePixelRatio || 1;
+      cv.width = vw * dpr; cv.height = CH * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      pl.x = Math.max(22, Math.min(Math.max(22, vw - 22), pl.x));
+    }
+
+    function addDust(x, y, n, dir) {
+      for (let i = 0; i < n; i++) dust.push({ x: x + (Math.random() - .5) * 14, y: y - 2 - Math.random() * 5, vx: dir * (.5 + Math.random() * 1.2) + (Math.random() - .5) * 1.4, vy: -.4 - Math.random() * 1.2, s: 2.5 + Math.random() * 3.5, a: .7 });
+    }
+
+    function jump() { if (pl.ground) { pl.vy = 11.5; pl.ground = false; addDust(pl.x, CH, 6, 0); playJump(); } }
+
+    window.addEventListener("keydown", (e) => {
+      if (["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)) return;
+      if (e.code === "ArrowLeft" || e.code === "KeyA") keys.l = true;
+      if (e.code === "ArrowRight" || e.code === "KeyD") keys.r = true;
+      if (e.key === "Shift") keys.run = true;
+      if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+        if (document.activeElement.tagName !== "BUTTON" || e.code !== "Space") { e.preventDefault(); jump(); }
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") keys.l = false;
+      if (e.code === "ArrowRight" || e.code === "KeyD") keys.r = false;
+      if (e.key === "Shift") keys.run = false;
+    });
+
+    function holdBtn(el, k) {
+      const s = (e) => { e.preventDefault(); ensureAudio(); keys[k] = true; el.classList.add("active"); };
+      const u = () => { keys[k] = false; el.classList.remove("active"); };
+      el.addEventListener("mousedown", s); el.addEventListener("touchstart", s, { passive: false });
+      el.addEventListener("touchend", u); el.addEventListener("touchcancel", u);
+      window.addEventListener("mouseup", u); window.addEventListener("blur", u);
+    }
+    holdBtn($("btnLeft"), "l"); holdBtn($("btnRight"), "r");
+    $("btnRun").onclick = () => { playClick(); runTouch = !runTouch; $("btnRun").classList.toggle("active", runTouch); };
+    const jmp = (e) => { e.preventDefault(); ensureAudio(); jump(); };
+    $("btnJump").addEventListener("mousedown", jmp); $("btnJump").addEventListener("touchstart", jmp, { passive: false });
+
+    const rRect = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+
+    function drawChar(c, x, gy, yOff, st, cf) {
+      const fy = gy - yOff, mv = Math.abs(st.vx) > .2, ph = st.t, sc = Math.max(.35, 1 - yOff / 120);
+      c.save(); c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(x, gy - 2, 16 * sc, 3.5 * sc, 0, 0, Math.PI * 2); c.fill(); c.restore();
+      c.save(); c.translate(x, fy);
+      if (cf.name.trim()) {
+        c.font = "600 11px -apple-system,sans-serif"; const tx = cf.name.trim(), tw = c.measureText(tx).width + 12;
+        c.fillStyle = "rgba(15,23,42,.78)"; rRect(c, -tw / 2, -98, tw, 18, 6);
+        c.fillStyle = "#f8fafc"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(tx, 0, -89);
+      }
+      c.scale(st.dir, 1);
+      if (st.run && mv && st.ground) c.rotate(.11);
+      let lL = 0, lR = 0, lS = 0, aS = 0, bob = 0;
+      if (!st.ground) { lL = 5; lR = 9; lS = 5; aS = -8; }
+      else if (mv) { const amp = st.run ? 8 : 5, s = Math.sin(ph); lL = Math.max(0, s * amp); lR = Math.max(0, -s * amp); lS = s * (st.run ? 7 : 4); aS = s * (st.run ? 10 : 6); bob = Math.abs(Math.cos(ph)) * (st.run ? 3 : 1.5); }
+      else bob = Math.sin(ph * .4);
+
+      if (cf.acc === "cape") {
+        c.fillStyle = "#dc2626"; const cw = mv ? (st.run ? -16 : -10) : -4;
+        c.beginPath(); c.moveTo(-6,-48-bob); c.lineTo(-15+cw,-16-bob); c.lineTo(-2+cw*.5,-18-bob); c.lineTo(4,-46-bob); c.closePath(); c.fill();
+      }
+      c.fillStyle = cf.pants; rRect(c, -9 - lS * .6, -22 - lL, 7, 18, 3);
+      c.fillStyle = cf.shoes; rRect(c, -10 - lS * .6, -5 - lL, 11, 5, 2.5);
+      c.fillStyle = cf.pants; rRect(c, 1 + lS * .6, -22 - lR, 7, 18, 3);
+      c.fillStyle = cf.shoes; rRect(c, 0 + lS * .6, -5 - lR, 11, 5, 2.5);
+
+      c.save(); c.translate(-8, -44 - bob); c.rotate(-aS * .05);
+      c.fillStyle = cf.shirt; rRect(c, -3, 0, 6, 12, 3); c.fillStyle = cf.skin; rRect(c, -2.5, 10, 5, 5, 2.5); c.restore();
+
+      c.fillStyle = cf.shirt; rRect(c, -11, -48 - bob, 22, 27, 6);
+      if (cf.acc === "scarf") { c.fillStyle = "#f43f5e"; rRect(c, -12, -50 - bob, 24, 6, 3); rRect(c, -10, -45 - bob, 6, 12, 2); }
+
+      const hy = -74 - bob, ey = hy + 11;
+      c.fillStyle = cf.skin; rRect(c, -13, hy, 26, 25, 9);
+      if (cf.hair === "hijab") { c.fillStyle = cf.hairCol; rRect(c, -15, hy - 3, 30, 29, 12); c.fillStyle = cf.skin; rRect(c, -8, hy + 4, 20, 18, 7); c.fillStyle = cf.hairCol; rRect(c, -12, -51 - bob, 24, 11, 5); }
+
+      if (st.blink) { c.strokeStyle = "#18181b"; c.lineWidth = 2; c.beginPath(); c.moveTo(0,ey); c.lineTo(4,ey); c.moveTo(7,ey); c.lineTo(11,ey); c.stroke(); }
+      else if (cf.exp === "happy") { c.strokeStyle = "#18181b"; c.lineWidth = 2; c.beginPath(); c.arc(2,ey+1,2.2,Math.PI,0); c.stroke(); c.beginPath(); c.arc(9,ey+1,2.2,Math.PI,0); c.stroke(); }
+      else { c.fillStyle = "#18181b"; c.beginPath(); c.arc(2,ey,2.1,0,Math.PI*2); c.arc(9,ey,2.1,0,Math.PI*2); c.fill(); c.fillStyle="#fff"; c.beginPath(); c.arc(2.6,ey-.6,.7,0,Math.PI*2); c.arc(9.6,ey-.6,.7,0,Math.PI*2); c.fill(); }
+      if (cf.exp === "cool") { c.strokeStyle = "#18181b"; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-1,ey-4); c.lineTo(4,ey-3); c.moveTo(7,ey-3); c.lineTo(12,ey-4); c.stroke(); }
+      c.fillStyle = "rgba(244,63,94,.35)"; c.beginPath(); c.ellipse(-1,ey+4.5,2.5,1.5,0,0,Math.PI*2); c.ellipse(10.5,ey+4.5,2.5,1.5,0,0,Math.PI*2); c.fill();
+      c.strokeStyle = "#7c2d12"; c.lineWidth = 1.5; c.beginPath();
+      if (cf.exp === "happy") c.arc(5.5,ey+4.5,3,.1,Math.PI-.1); else if (cf.exp === "cool") { c.moveTo(3,ey+6); c.lineTo(8,ey+5.5); } else c.arc(5.5,ey+5,2,.2,Math.PI-.2); c.stroke();
+
+      c.fillStyle = cf.hairCol;
+      if (cf.hair === "short") { rRect(c,-14,hy-4,28,10,5); rRect(c,-14,hy,6,14,3); }
+      else if (cf.hair === "spiky") { rRect(c,-14,hy-2,26,8,4); c.beginPath(); c.moveTo(-12,hy); c.lineTo(-16,hy-10); c.lineTo(-5,hy-2); c.lineTo(0,hy-12); c.lineTo(6,hy-2); c.lineTo(12,hy-9); c.lineTo(13,hy); c.fill(); }
+      else if (cf.hair === "long") { rRect(c,-14,hy-4,28,10,5); rRect(c,-15,hy+2,8,28,4); }
+      else if (cf.hair === "afro") { c.beginPath(); c.arc(-3,hy+2,16,0,Math.PI*2); c.fill(); c.fillStyle=cf.skin; rRect(c,-6,hy+5,19,18,7); c.fillStyle="#18181b"; c.beginPath(); c.arc(2,ey,2.1,0,Math.PI*2); c.arc(9,ey,2.1,0,Math.PI*2); c.fill(); }
+      else if (cf.hair === "peci") { rRect(c,-13,hy-2,26,6,2); rRect(c,-13,hy-9,26,12,3); }
+      else if (cf.hair === "cap") { rRect(c,-13,hy-5,26,10,5); rRect(c,-2,hy+1,19,4,2); }
+      else if (cf.hair === "hoodie") { rRect(c,-16,hy-5,31,30,11); c.fillStyle=cf.skin; rRect(c,-7,hy+3,19,20,7); c.fillStyle="#18181b"; c.beginPath(); c.arc(2,ey,2.1,0,Math.PI*2); c.arc(9,ey,2.1,0,Math.PI*2); c.fill(); }
+
+      if (cf.acc === "glasses") { c.strokeStyle="#e2e8f0"; c.lineWidth=1.6; c.beginPath(); c.arc(2,ey,3.6,0,Math.PI*2); c.moveTo(5.6,ey); c.lineTo(6.2,ey); c.stroke(); c.beginPath(); c.arc(9.5,ey,3.6,0,Math.PI*2); c.stroke(); }
+      else if (cf.acc === "sunglasses") { c.fillStyle="#09090b"; rRect(c,-2,ey-3,7,5.5,1.5); rRect(c,6.5,ey-3,7,5.5,1.5); c.fillRect(4.5,ey-1.5,2.5,1.5); }
+      else if (cf.acc === "headphones") { c.strokeStyle="#38bdf8"; c.lineWidth=3; c.beginPath(); c.arc(0,hy+10,15,Math.PI*1.05,Math.PI*1.95); c.stroke(); c.fillStyle="#0f172a"; rRect(c,-15,hy+6,6,11,3); }
+
+      c.save(); c.translate(0,-44-bob); c.rotate(aS*.06); c.fillStyle=cf.shirt; rRect(c,-3,0,6,12,3); c.fillStyle=cf.skin; rRect(c,-2.5,10,5,5,2.5); c.restore();
+      c.restore();
+    }
+
+    let lastF = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastF) / 1000); lastF = now;
+      const md = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+      pl.run = keys.run || runTouch;
+      if (md !== 0) { pl.vx = md * (pl.run ? 7.2 : 3.4); pl.dir = md; } else { pl.vx *= .72; if (Math.abs(pl.vx) < .1) pl.vx = 0; }
+      pl.x = Math.max(22, Math.min(Math.max(22, vw - 22), pl.x + pl.vx));
+      if (pl.x <= 22 || pl.x >= vw - 22) pl.vx = 0;
+
+      if (!pl.ground) { pl.y += pl.vy; pl.vy -= .62; if (pl.y <= 0) { pl.y = 0; pl.vy = 0; pl.ground = true; addDust(pl.x, CH, 5, 0); playLand(); } }
+      if (Math.abs(pl.vx) > .3 && pl.ground) {
+        pl.t += dt * (pl.run ? 19 : 11);
+        const sc = Math.floor(pl.t / Math.PI); if (sc !== pl.step) { pl.step = sc; playStep(pl.run); }
+        if (pl.run && Math.random() < .35) addDust(pl.x - pl.dir * 8, CH, 1, -pl.dir);
+      } else pl.t += dt * 4;
+
+      pl.blinkT += dt;
+      if (!pl.blink && pl.blinkT > 3.2) { pl.blink = true; pl.blinkT = 0; }
+      else if (pl.blink && pl.blinkT > .14) { pl.blink = false; pl.blinkT = 0; }
+
+      ctx.clearRect(0, 0, vw, CH);
+      for (let i = dust.length - 1; i >= 0; i--) {
+        const p = dust[i]; p.x += p.vx; p.y += p.vy; p.a -= .03;
+        if (p.a <= 0) { dust.splice(i, 1); continue; }
+        ctx.fillStyle = `rgba(148,163,184,${p.a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2); ctx.fill();
+      }
+      drawChar(ctx, pl.x, CH, pl.y, pl, cfg);
+      if ($("customModal").classList.contains("open")) {
+        pCtx.clearRect(0, 0, pCv.width, pCv.height);
+        drawChar(pCtx, pCv.width / 2, pCv.height - 6, 0, { vx: 0, dir: 1, ground: true, run: false, t: pl.t, blink: pl.blink }, cfg);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    const cFields = { name:"cName", exp:"cExp", hair:"cHair", acc:"cAcc", skin:"cSkin", hairCol:"cHairCol", shirt:"cShirt", pants:"cPants", shoes:"cShoes" };
+    const syncC = () => Object.keys(cFields).forEach(k => $(cFields[k]).value = cfg[k]);
+    const saveC = () => { try { localStorage.setItem("wibChar", JSON.stringify(cfg)); } catch (e) {} };
+    Object.keys(cFields).forEach(k => $(cFields[k]).oninput = () => { cfg[k] = $(cFields[k]).value; saveC(); });
+    document.querySelectorAll(".swatches").forEach(g => {
+      const inp = $(g.dataset.t);
+      g.querySelectorAll(".swatch").forEach(s => s.onclick = () => { playClick(); inp.value = s.dataset.c; inp.dispatchEvent(new Event("input")); });
+    });
+    $("randCharBtn").onclick = () => {
+      playClick(); const pk = a => a[Math.floor(Math.random() * a.length)];
+      cfg.exp = pk(["normal","happy","cool"]); cfg.hair = pk(["short","spiky","long","afro","peci","hijab","cap","hoodie"]);
+      cfg.acc = pk(["none","glasses","sunglasses","headphones","scarf","cape"]);
+      cfg.skin = pk(["#fde0c8","#f1c27d","#c68642","#8d5524"]); cfg.hairCol = pk(["#18181b","#5c3a21","#e11d48","#38bdf8","#f8fafc"]);
+      cfg.shirt = pk(["#38bdf8","#22c55e","#f97316","#a855f7","#ef4444"]); cfg.pants = pk(["#1e293b","#334155","#78350f","#0f172a"]);
+      cfg.shoes = pk(["#ef4444","#ffffff","#18181b","#eab308"]); syncC(); saveC();
+    };
+    $("openCustomBtn").onclick = () => { playClick(); syncC(); $("customModal").classList.add("open"); };
+    const closeC = () => { playClick(); $("customModal").classList.remove("open"); };
+    $("closeCustomBtn").onclick = closeC; $("saveCustomBtn").onclick = closeC;
+    $("customModal").onclick = (e) => { if (e.target === $("customModal")) closeC(); };
+
+    window.addEventListener("resize", resizeCv);
+    window.addEventListener("orientationchange", () => setTimeout(resizeCv, 150));
+    resizeCv(); applyHud(); syncSndUI(); renderCalendar(); updateClock();
+    setInterval(updateClock, 200); loadPrayerTimes(); requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
